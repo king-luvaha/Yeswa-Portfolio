@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Developer Portfolio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <aside>
+      <div>
+        <a class="logo" href="#home">~/<span id="logo-handle"></span></a>
+        <div class="status"><i></i><span id="status-text"></span></div>
+      </div>
+      <nav id="nav">
+        <a href="#home" data-v="home">Home <small>01</small></a>
+        <a href="#projects" data-v="projects">Projects <small>02</small></a>
+        <a href="#learning" data-v="learning">Learning <small>03</small></a>
+        <a href="#about" data-v="about">About <small>04</small></a>
+        <a href="#contact" data-v="contact">Contact <small>05</small></a>
+      </nav>
+      <div class="side-foot">
+        <div class="side-links" id="side-links"></div>
+        <div>
+          <button id="theme" aria-label="Toggle theme">toggle theme</button>
+        </div>
+        <div id="copyright"></div>
+      </div>
+    </aside>
+
+    <main>
+      <!-- HOME -->
+      <section class="view" id="v-home">
+        <div class="home-layout">
+          <div class="home-primary">
+            <div class="prompt"><b>$</b> whoami</div>
+            <h1 id="name"></h1>
+            <p class="lede">
+              <span id="tagline"></span
+              ><span class="cursor" aria-hidden="true"></span>
+            </p>
+            <a class="btn primary" href="#projects">See projects</a
+            ><a class="btn" href="#learning">What I’m learning</a>
+            <div class="stats" id="stats"></div>
+
+            <h3 class="sec">Now</h3>
+            <ul class="log" id="now-log"></ul>
+
+            <div id="home-featured">
+              <h3 class="sec">Featured</h3>
+              <div id="featured-list"></div>
+            </div>
+
+            <p class="prompt" style="margin-top: 32px">
+              Tip: drag the letters in my name.
+            </p>
+          </div>
+
+          <div class="home-side">
+            <aside class="arcade" aria-label="Snake mini game">
+              <div class="arcade-head">
+                <span><i class="arcade-dot"></i> arcade.exe</span>
+                <span>01 / 01</span>
+              </div>
+              <canvas
+                id="snake-board"
+                width="240"
+                height="240"
+                aria-label="Snake game board"
+              ></canvas>
+              <div class="arcade-score">
+                <div>SCORE<strong id="snake-score">000</strong></div>
+                <div>BEST<strong id="snake-best">000</strong></div>
+              </div>
+              <div class="arcade-status" id="snake-status" aria-live="polite">
+                Press start when you're ready.
+              </div>
+              <div class="arcade-actions">
+                <button class="primary" id="snake-start" type="button">
+                  Start game
+                </button>
+                <button id="snake-reset" type="button">Reset</button>
+              </div>
+              <div class="arcade-hint">
+                [ ARROW KEYS / WASD ] TO MOVE<br />Eat the green food. Don't
+                hit the walls.
+              </div>
+            </aside>
+
+            <h3 class="sec">Learning</h3>
+            <div id="home-learning"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROJECTS -->
+      <section class="view" id="v-projects">
+        <div class="prompt"><b>$</b> ls ~/projects --in-progress</div>
+        <h2 class="t">Projects</h2>
+        <p class="sub">
+          Full projects I’m working on right now, with honest progress and
+          what’s next.
+        </p>
+        <div id="projects-list"></div>
+      </section>
+
+      <!-- LEARNING -->
+      <section class="view" id="v-learning">
+        <div class="prompt"><b>$</b> cat ~/learning/progress.log</div>
+        <h2 class="t">Currently learning</h2>
+        <p class="sub">
+          What I’m studying, how far along I am, and what’s left. Updated as I
+          go.
+        </p>
+        <div id="learning-list"></div>
+      </section>
+
+      <!-- ABOUT -->
+      <section class="view" id="v-about">
+        <div class="prompt"><b>$</b> cat about.md</div>
+        <h2 class="t">About</h2>
+        <p class="sub">
+          Small, sharp tools; clear interfaces; code that’s easy to read a year
+          later.
+        </p>
+        <div class="cols">
+          <div id="about-intro"></div>
+          <div>
+            <p><strong>Stack</strong></p>
+            <div class="tags" id="stack"></div>
+          </div>
+        </div>
+        <h3 class="sec">Experience</h3>
+        <ul class="log" id="experience"></ul>
+      </section>
+
+      <!-- CONTACT -->
+      <section class="view" id="v-contact">
+        <div class="prompt"><b>$</b> mail --to me</div>
+        <h2 class="t">Contact</h2>
+        <p class="sub">
+          Open to freelance and full-time work. The fastest way to reach me is
+          email.
+        </p>
+        <div class="copy">
+          <code id="mail-line"></code><button id="copy">Copy</button>
+        </div>
+        <div class="links" id="contact-links"></div>
+      </section>
+    </main>
+
+    <script src="js/data.js" defer></script>
+    <script src="js/snake.js" defer></script>
+    <script src="js/main.js" defer></script>
+  </body>
+</html>
