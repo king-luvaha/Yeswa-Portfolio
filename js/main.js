@@ -54,10 +54,137 @@
     return host;
   }
 
+  const LEARNING_STORAGE_KEY = "portfolio-learning-progress";
+
+  // Load saved task states
+  function loadLearningState() {
+    try {
+      const saved = JSON.parse(
+        localStorage.getItem(LEARNING_STORAGE_KEY) || "{}",
+      );
+
+      D.learning.forEach(function (learning, learningIndex) {
+        learning.topics.forEach(function (topic, topicIndex) {
+          let savedState;
+
+          // Support the older array-based storage format
+          if (Array.isArray(saved)) {
+            const savedLearning = saved.find(function (item) {
+              return item.name === learning.name;
+            });
+
+            const oldValue = savedLearning?.topics?.[topicIndex];
+            savedState = oldValue === true ? "done" : "";
+          } else {
+            savedState = saved[learning.name]?.[topic.t];
+          }
+
+          if (["", "doing", "done"].includes(savedState)) {
+            topic.s = savedState;
+          }
+        });
+      });
+    } catch (error) {
+      console.warn("Could not load learning progress:", error);
+    }
+  }
+
+  // Save all three task states
+  function saveLearningState() {
+    try {
+      const saved = {};
+
+      D.learning.forEach(function (learning) {
+        saved[learning.name] = {};
+
+        learning.topics.forEach(function (topic) {
+          saved[learning.name][topic.t] = topic.s || "";
+        });
+      });
+
+      localStorage.setItem(LEARNING_STORAGE_KEY, JSON.stringify(saved));
+    } catch (error) {
+      console.warn("Could not save learning progress:", error);
+    }
+  }
+
+  // Calculate progress using completed tasks only
+  function syncLearningProgress() {
+    D.learning.forEach(function (learning) {
+      const total = learning.topics.length;
+
+      const completed = learning.topics.filter(function (topic) {
+        return topic.s === "done";
+      }).length;
+
+      learning.progress = total ? Math.round((completed / total) * 100) : 0;
+
+      learning.detail = completed + " of " + total + " topics";
+    });
+  }
+
+  function syncLearningStatus() {
+    D.learning.forEach(function (learning) {
+      const topics = learning.topics || [];
+      const total = topics.length;
+
+      const completed = topics.filter(function (topic) {
+        return topic.s === "done";
+      }).length;
+
+      const ongoing = topics.some(function (topic) {
+        return topic.s === "doing";
+      });
+
+      if (total > 0 && completed === total) {
+        learning.status = "Completed";
+        learning.kind = "success";
+      } else if (ongoing) {
+        learning.status = "Ongoing";
+        learning.kind = "warn";
+      } else if (completed > 0) {
+        learning.status = "Active";
+        learning.kind = "success";
+      } else {
+        learning.status = "Starting";
+        learning.kind = "";
+      }
+    });
+  }
+
+  function learningProgressText(learning) {
+    return clamp(learning.progress) + "% · " + learning.detail;
+  }
+
+  // Update Learning progress on the homepage
+  function renderHomeLearning() {
+    fill(
+      "home-learning",
+      D.learning.map(function (learning) {
+        var a = link("", "#learning", "lrow");
+
+        add(
+          a,
+          add(
+            el("div", "lrow-top"),
+            el("span", "", learning.name),
+            el("span", "", clamp(learning.progress) + "%"),
+          ),
+          bar(learning.progress),
+        );
+
+        return a;
+      }),
+    );
+  }
+
   /* ---------- builders ---------- */
   function projectCard(p) {
     var card = el("article", "card");
-    add(card, add(el("div", "row"), el("h4", "", p.name), pill(p.status, p.kind)));
+    add(
+      card,
+      add(el("div", "row"), el("h4", "", p.name), pill(p.status, p.kind)),
+    );
     add(card, el("p", "", p.pitch));
     add(card, bar(p.progress));
     add(
@@ -65,8 +192,8 @@
       add(
         el("div", "meta"),
         el("span", "", clamp(p.progress) + "% complete"),
-        el("span", "", p.updated)
-      )
+        el("span", "", p.updated),
+      ),
     );
     var tags = el("div", "tags");
     (p.tags || []).forEach(function (t) {
@@ -74,25 +201,91 @@
     });
     add(card, tags);
     if (p.next) {
-      add(card, add(el("div", "next"), el("b", "", "Next:"), document.createTextNode(" " + p.next)));
+      add(
+        card,
+        add(
+          el("div", "next"),
+          el("b", "", "Next:"),
+          document.createTextNode(" " + p.next),
+        ),
+      );
     }
     return card;
   }
 
   function learningCard(l) {
     var card = el("article", "card");
-    add(card, add(el("div", "row"), el("h4", "", l.name), pill(l.status, l.kind)));
+
+    add(
+      card,
+      add(el("div", "row"), el("h4", "", l.name), pill(l.status, l.kind)),
+    );
+
     add(card, el("p", "", l.desc));
-    add(card, bar(l.progress));
-    var left = clamp(l.progress) + "%" + (l.detail ? " · " + l.detail : "");
-    add(card, add(el("div", "meta"), el("span", "", left), el("span", "", l.cadence)));
+
+    var progressBar = bar(l.progress);
+    add(card, progressBar);
+
+    var progressLabel = el("span", "", learningProgressText(l));
+
+    add(card, add(el("div", "meta"), progressLabel, el("span", "", l.cadence)));
+
     if (l.topics && l.topics.length) {
       var ul = el("ul", "check");
-      l.topics.forEach(function (t) {
-        add(ul, el("li", t.s || "", t.t));
+
+      l.topics.forEach(function (topic) {
+        var li = el("li", topic.s || "");
+
+        var taskButton = document.createElement("button");
+        taskButton.type = "button";
+        taskButton.className = "check-task";
+
+        var taskText = el("span", "", topic.t);
+        taskButton.appendChild(taskText);
+
+        taskButton.addEventListener("click", function () {
+          // Cycle through: empty -> doing -> done -> empty
+          if (!topic.s) {
+            topic.s = "doing";
+          } else if (topic.s === "doing") {
+            topic.s = "done";
+          } else {
+            topic.s = "";
+          }
+
+          // Update the task marker
+          li.className = topic.s;
+
+          // Recalculate progress
+          syncLearningProgress();
+
+          // Recalculate status
+          syncLearningStatus();
+
+          // Update the card's status pill
+          var pillEl = card.querySelector(".pill");
+          pillEl.textContent = l.status;
+          pillEl.className = "pill" + (l.kind ? " " + l.kind : "");
+
+          // Update this card's progress bar
+          progressBar.firstChild.style.width = clamp(l.progress) + "%";
+
+          progressLabel.textContent = learningProgressText(l);
+
+          // Update homepage progress
+          renderHomeLearning();
+
+          // Save all task states
+          saveLearningState();
+        });
+
+        li.appendChild(taskButton);
+        ul.appendChild(li);
       });
+
       add(card, ul);
     }
+
     return card;
   }
 
@@ -116,19 +309,23 @@
         })
         .map(function (l) {
           return link(l.label + " ↗", l.url);
-        })
+        }),
     );
     fill(
       "contact-links",
       P.links.map(function (l) {
         return link(l.label + " ↗", l.url);
-      })
+      }),
     );
     $("mail-line").textContent = "$ mail " + P.email;
 
     // home: stats
     function stat(label, value) {
-      return add(el("div"), el("small", "", label), el("strong", "", String(value)));
+      return add(
+        el("div"),
+        el("small", "", label),
+        el("strong", "", String(value)),
+      );
     }
     fill("stats", [
       stat("In progress", D.projects.length),
@@ -140,8 +337,12 @@
     fill(
       "now-log",
       D.now.map(function (n) {
-        return add(el("li"), el("b", "", n.title), document.createTextNode(n.text));
-      })
+        return add(
+          el("li"),
+          el("b", "", n.title),
+          document.createTextNode(n.text),
+        );
+      }),
     );
 
     // home: Featured (hidden when nothing is flagged featured)
@@ -151,23 +352,8 @@
     $("home-featured").hidden = featured.length === 0;
     fill("featured-list", featured.map(projectCard));
 
-    // home: Learning rows
-    fill(
-      "home-learning",
-      D.learning.map(function (l) {
-        var a = link("", "#learning", "lrow");
-        add(
-          a,
-          add(
-            el("div", "lrow-top"),
-            el("span", "", l.name),
-            el("span", "", clamp(l.progress) + "%")
-          ),
-          bar(l.progress)
-        );
-        return a;
-      })
-    );
+    // home: Learning progress (hidden when nothing is flagged learning)
+    renderHomeLearning();
 
     // full tabs
     fill("projects-list", D.projects.map(projectCard));
@@ -177,7 +363,12 @@
     var A = D.about;
     var intro = A.intro.map(function (text, i) {
       var p = el("p");
-      if (i === 0) add(p, el("strong", "", "Hi, I’m " + P.name + "."), document.createTextNode(" "));
+      if (i === 0)
+        add(
+          p,
+          el("strong", "", "Hi, I’m " + P.name + "."),
+          document.createTextNode(" "),
+        );
       add(p, document.createTextNode(text));
       return p;
     });
@@ -186,7 +377,7 @@
       "stack",
       A.stack.map(function (s) {
         return el("span", "", s);
-      })
+      }),
     );
     fill(
       "experience",
@@ -194,9 +385,9 @@
         return add(
           el("li"),
           el("b", "", e.role),
-          document.createTextNode(e.period + " · " + e.summary)
+          document.createTextNode(e.period + " · " + e.summary),
         );
-      })
+      }),
     );
   }
 
@@ -218,7 +409,10 @@
   function initTheme() {
     $("theme").addEventListener("click", function () {
       var cur = root.getAttribute("data-theme");
-      if (!cur) cur = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+      if (!cur)
+        cur = matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light";
       root.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
     });
   }
@@ -249,7 +443,13 @@
     txt.split("").forEach(function (ch) {
       var s = el("span", "l", ch === " " ? "\u00a0" : ch);
       s.setAttribute("aria-hidden", "true");
-      var x = 0, y = 0, sx, sy, ox, oy, on = false;
+      var x = 0,
+        y = 0,
+        sx,
+        sy,
+        ox,
+        oy,
+        on = false;
       h.appendChild(s);
       s.addEventListener("pointerdown", function (e) {
         on = true;
@@ -276,6 +476,9 @@
   }
 
   /* ---------- boot ---------- */
+  loadLearningState();
+  syncLearningProgress();
+  syncLearningStatus();
   render();
   window.addEventListener("hashchange", show);
   show();

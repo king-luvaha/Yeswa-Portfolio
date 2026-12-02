@@ -34,6 +34,18 @@
   --accent: #5ef2a6;
   --warn: #f2c35e;
 }
+/* Dynamic learning status badge colors */
+.pill.success {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.pill.warn {
+  color: var(--warn);
+  border-color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 12%, transparent);
+}
 * {
   box-sizing: border-box;
 }
@@ -388,11 +400,35 @@ ul.check {
 }
 ul.check li {
   color: var(--dim);
+  min-width: 0;
 }
+/* Clickable task text */
+ul.check .check-task {
+  display: inline;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* Default: not started */
 ul.check li::before {
   content: "[ ] ";
   color: var(--dim);
+  white-space: pre;
 }
+/* Currently doing */
+ul.check li.doing {
+  color: var(--fg);
+}
+ul.check li.doing::before {
+  content: "[>] ";
+  color: var(--warn);
+}
+/* Completed */
 ul.check li.done {
   color: var(--fg);
 }
@@ -400,12 +436,10 @@ ul.check li.done::before {
   content: "[x] ";
   color: var(--accent);
 }
-ul.check li.doing::before {
-  content: "[>] ";
-  color: var(--warn);
-}
-ul.check li.doing {
-  color: var(--fg);
+/* Keyboard accessibility */
+ul.check .check-task:focus-visible {
+  outline: 1px dashed var(--accent);
+  outline-offset: 3px;
 }
 .log {
   border-left: 1px solid var(--line);
