@@ -16,7 +16,7 @@
 window.PORTFOLIO = {
   profile: {
     name: "Ezra Yeswa",
-    handle: "yourname",
+    handle: "ezrayeswa",
     status: "open to work",
     tagline:
       "Software developer building fast, quiet, well-made tools. Currently shipping side projects and learning in public.",
