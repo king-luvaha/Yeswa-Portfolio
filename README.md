@@ -1,85 +1,37 @@
 # Portfolio
 
-Terminal-style portfolio with a tiny, dependency-free Node backend. The backend lets
-you tick off topics and milestones on the live site so every visitor sees your real progress.
-
-## Run locally
-
-```bash
-ADMIN_TOKEN=pick-a-long-random-secret npm start
-# open http://localhost:3000
-```
-
-Requires Node 18+. There is nothing to `npm install`.
-
-Click **owner login** in the sidebar and enter your token. Checkboxes unlock, and each click
-cycles `[ ]` → `[>]` → `[x]`, recomputes the progress bars and saves for everyone.
-Visitors see the same page read-only.
-
-## Layout
+Static site in `public/`, plus a tiny Node server in `server/` that you run **on your own machine** to tick off progress.
 
 ```
-public/            what the browser loads
-  index.html
-  css/style.css
-  js/data.js       your content and the DEFAULT progress
-  js/main.js
-  js/snake.js
-server/server.js   static files + progress API
-data/progress.json created at runtime (overrides on top of data.js; git-ignored)
+public/            what gets deployed (index.html, css/, js/)
+server/server.js   local editor server (no dependencies)
+data/              saved progress overrides, created on first edit, git-ignored
 ```
 
-`data.js` stays the source of truth for content and the starting state. The server only stores
-the checkbox changes made through owner mode. The **reset** button (owner only) deletes them and
-falls back to `data.js`. If you rename a topic in `data.js`, its old saved state is simply ignored.
+## Update your progress
 
-## Keeping data.js as your real progress
+1. Start the editor:
+   ```
+   npm start
+   ```
+   (or `node server/server.js`). It prints `http://localhost:3002`.
+2. Open that address and press **allow edit** in the sidebar. Click a topic or milestone to cycle `[ ]` → `[>]` → `[x]`. Changes are saved to `data/progress.json`.
+3. Press **export to data.js** on the Projects or Learning page. Copy or download the result and replace `public/js/data.js` with it. Only the `s:` values change; your comments and formatting stay.
+4. Press **reset** to clear the saved overrides (they now match `data.js`), then commit and push. Your static host deploys `public/`.
 
-`data.js` is the record; owner mode is a fast way to update it. The workflow:
+The deployed site has no API, so the page falls back to `data.js`, stays read-only, and hides the edit button.
 
-1. Log in as owner and tick topics or milestones on the live site (everyone sees it immediately).
-2. Click **export to data.js**. The dialog shows how many topics differ from `data.js` and gives you
-   the full updated file to **Copy** or **Download**. Only the `s:` values change; your comments and
-   formatting are kept exactly as written.
-3. Replace `public/js/data.js` with it and deploy.
-4. Click **reset** to clear the saved changes. Do this *after* deploying, otherwise visitors briefly
-   see the old values.
+## Things to know
 
-The server never edits `data.js` itself.
+- **Local mode has no login.** It is safe because the server only listens on `127.0.0.1` and rejects requests that don't come from `localhost`. It refuses to start if you set `HOST` to anything else without also setting `ADMIN_TOKEN`.
+- **Saved progress is keyed by `id`, not by text.** Every item in `data.js` has an `id: "slug"` and every topic or milestone has a numeric `id`, so you can rename things or fix typos freely. Two rules: never change or reuse an id once progress is saved under it, and give a new topic a new number even if you insert it in the middle. The browser console warns about missing or duplicate ids.
+- **Progress saved before ids existed** (keyed by name and text) is still read. It disappears for good the first time you press **reset**.
+- **Port:** defaults to 3002. Use `PORT=4000 npm start` to change it.
 
-## Configuration (environment variables)
+## If you ever host the server itself
 
-| Variable      | Purpose                                                              |
-| ------------- | -------------------------------------------------------------------- |
-| `ADMIN_TOKEN` | Secret that unlocks editing. Set it; otherwise a temporary one is printed at start. |
-| `PORT`        | Default `3000`.                                                      |
-| `DATA_FILE`   | Where progress is stored. Point it at a persistent disk in production. |
-| `TRUST_PROXY` | Set to `1` behind a reverse proxy so rate limiting sees the real client IP. |
+Set `ADMIN_TOKEN` (16+ random characters) to switch to token mode: editing then needs the token, and the server listens on all interfaces. Also:
 
-## Deploying
-
-Use any host that runs a long-lived Node process **and** gives you a persistent disk or volume
-(Render, Railway, Fly.io, a small VPS). Set `ADMIN_TOKEN`, point `DATA_FILE` at the volume, and
-serve it over HTTPS: the token is sent as a bearer header, so plain HTTP would expose it.
-Static-only hosts (GitHub Pages, Netlify without functions) can still show the site, but it falls
-back to the defaults in `data.js` as read-only.
-
-## API
-
-| Method   | Path            | Auth  | Body                    | Result                      |
-| -------- | --------------- | ----- | ----------------------- | --------------------------- |
-| `GET`    | `/api/progress` | none  |                         | `{ states, updatedAt }`     |
-| `GET`    | `/api/auth`     | owner |                         | `204` if the token is valid |
-| `PUT`    | `/api/progress` | owner | `{ "key", "state" }`    | updated `{ states, ... }`   |
-| `DELETE` | `/api/progress` | owner |                         | cleared state               |
-
-`state` is `""`, `"doing"` or `"done"`. Keys look like `learning/Java/Collections and generics`.
-
-## Security notes
-
-- Token compared in constant time; 10 failed attempts per minute per IP are locked out.
-- Writes validated (key length, allowed states, body size, max entries) and saved atomically.
-- Static files are confined to `public/`; the server sets a strict Content-Security-Policy.
-  Keep styles in the stylesheet, since inline `style=""` attributes in the HTML are blocked.
-- The token is kept in `sessionStorage` (cleared when the tab closes).
-- Rotate the token by changing `ADMIN_TOKEN` and restarting.
+- serve it over HTTPS (the token is sent as a Bearer header),
+- point `DATA_FILE` at a persistent disk,
+- set `TRUST_PROXY=1` only when it sits behind a reverse proxy.
