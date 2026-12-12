@@ -6,6 +6,13 @@
 //   - `progress` (0-100) is only a fallback for items with no checklist.
 // Checklist entry state: "done", "doing" or "" (not started).
 // kind controls the pill colour: "live" (green), "wip" (amber) or "" (grey).
+//
+// IDs: saved progress is stored under each item's `id` and each topic/milestone's `id`,
+// never under the visible text. So you can rename an item or fix a typo freely. Rules:
+//   - every project and learning item has a unique `id: "slug"`, written first in the item;
+//   - every topic/milestone has an `id`, unique inside its item (numbers are fine);
+//   - never change an id once you have saved progress under it, and never reuse a retired
+//     one. A new topic gets a new number, even if you place it in the middle of the list.
 window.PORTFOLIO = {
   profile: {
     name: "Your Name",
@@ -30,7 +37,6 @@ window.PORTFOLIO = {
     },
     {
       title: "Studying Java",
-
       text: "Working through collections and generics.",
     },
   ],
@@ -56,6 +62,7 @@ window.PORTFOLIO = {
       ],
     },
     {
+      id: "project-two",
       name: "Project Two",
       status: "Building",
       kind: "wip",
@@ -63,14 +70,15 @@ window.PORTFOLIO = {
       updated: "updated 2 weeks ago",
       tags: ["Java", "Spring", "Docker"],
       milestones: [
-        { t: "Repo setup", s: "done" },
-        { t: "Domain model", s: "done" },
-        { t: "REST API", s: "" },
-        { t: "Test coverage", s: "" },
-        { t: "Docker deploy", s: "" },
+        { id: 1, t: "Repo setup", s: "done" },
+        { id: 2, t: "Domain model", s: "done" },
+        { id: 3, t: "REST API", s: "" },
+        { id: 4, t: "Test coverage", s: "" },
+        { id: 5, t: "Docker deploy", s: "" },
       ],
     },
     {
+      id: "project-three",
       name: "Project Three",
       status: "Planning",
       kind: "",
@@ -78,16 +86,17 @@ window.PORTFOLIO = {
       updated: "started this month",
       tags: ["Python", "CLI"],
       milestones: [
-        { t: "Idea and goals", s: "done" },
-        { t: "Finalize the spec", s: "doing" },
-        { t: "Scaffold the repo", s: "" },
-        { t: "First working version", s: "" },
+        { id: 1, t: "Idea and goals", s: "done" },
+        { id: 2, t: "Finalize the spec", s: "doing" },
+        { id: 3, t: "Scaffold the repo", s: "" },
+        { id: 4, t: "First working version", s: "" },
       ],
     },
   ],
 
   learning: [
     {
+      id: "java",
       name: "Java",
       status: "Ongoing", // "Active", "Ongoing", "Starting"
       kind: "wip", // "live" (green), "wip" (amber) or "" (grey)
@@ -112,6 +121,7 @@ window.PORTFOLIO = {
       ],
     },
     {
+      id: "bash",
       name: "Bash scripting",
       status: "Active", // "Active", "Ongoing", "Starting"
       kind: "live", // "live" (green), "wip" (amber) or "" (grey)
@@ -190,4 +200,3 @@ window.PORTFOLIO = {
     ],
   },
 };
-
