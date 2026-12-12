@@ -78,19 +78,54 @@
   }
 
   /* ---------- shared progress (server) ---------- */
-  // data.js holds the defaults. The server stores overrides as { "kind/item/topic": state }
-  // that everyone sees; only the owner (with the secret token) can change them.
+  // data.js holds the defaults. The server stores overrides as { "kind/item/topic": state }.
+  // Two server modes (the server reports which one in GET api/progress):
+  //   local: running on your own machine, no login, "allow edit" just unlocks the checkboxes
+  //   token: public server, editing needs the secret token
   var TOKEN_KEY = "portfolio-owner-token";
   var ORIGINAL = JSON.parse(JSON.stringify({ projects: D.projects, learning: D.learning }));
   var editing = false;
   var serverUp = true;
+  var localMode = false;
   var token = null;
   try {
     token = sessionStorage.getItem(TOKEN_KEY);
   } catch (e) {}
 
+  // Saved progress is keyed by the stable `id`s in data.js, never by display text, so renaming an
+  // item or fixing a typo in a topic can't orphan its saved state. An entry with no id falls back to
+  // its text (and logs a warning), which brings back the rename problem for that entry only.
+  function itemId(item) {
+    return item.id != null ? String(item.id) : item.name;
+  }
+  function topicId(t) {
+    return t.id != null ? String(t.id) : t.t;
+  }
   function entryKey(kind, item, t) {
+    return kind + "/" + itemId(item) + "/" + topicId(t);
+  }
+  // The pre-id key format (item name + topic text). Still read, so progress saved before ids
+  // existed shows up; it disappears for good the first time you press reset.
+  function legacyKey(kind, item, t) {
     return kind + "/" + item.name + "/" + t.t;
+  }
+  function checkIds() {
+    ["projects", "learning"].forEach(function (kind) {
+      var items = {};
+      D[kind].forEach(function (item) {
+        if (item.id == null) console.warn("data.js: " + kind + " item \"" + item.name + "\" has no id");
+        if (items[itemId(item)]) console.warn("data.js: duplicate " + kind + " id \"" + itemId(item) + "\"");
+        items[itemId(item)] = true;
+        var seen = {};
+        itemsOf(item).forEach(function (t) {
+          if (t.id == null) console.warn("data.js: \"" + t.t + "\" in \"" + item.name + "\" has no id");
+          if (seen[topicId(t)]) {
+            console.warn("data.js: duplicate id \"" + topicId(t) + "\" in \"" + item.name + "\"");
+          }
+          seen[topicId(t)] = true;
+        });
+      });
+    });
   }
   function applyStates(states) {
     D.projects = JSON.parse(JSON.stringify(ORIGINAL.projects));
@@ -99,6 +134,7 @@
       D[kind].forEach(function (item) {
         itemsOf(item).forEach(function (t) {
           var v = states && states[entryKey(kind, item, t)];
+          if (v === undefined) v = states && states[legacyKey(kind, item, t)];
           if (v === "" || v === "doing" || v === "done") t.s = v;
         });
       });
@@ -140,7 +176,9 @@
     var text =
       msg ||
       (editing
-        ? "click a checkbox to cycle [ ] → [>] → [x] · saved for everyone · use export to copy it into data.js"
+        ? "click a checkbox to cycle [ ] → [>] → [x] · " +
+          (localMode ? "saved on this machine" : "saved for everyone") +
+          " · use export to copy it into data.js"
         : "read-only · progress is updated by the site owner");
     document.querySelectorAll(".tools-hint").forEach(function (n) {
       n.textContent = text;
@@ -149,7 +187,7 @@
   function setEditing(on) {
     editing = on;
     document.body.classList.toggle("editing", on);
-    $("owner").textContent = on ? "lock" : "owner login";
+    $("owner").textContent = on ? "lock" : localMode ? "allow edit" : "owner login";
     document.querySelectorAll("button.topic").forEach(function (b) {
       b.disabled = !on;
     });
@@ -412,7 +450,14 @@
 
   function resetProgress() {
     if (!editing) return;
-    if (!confirm("Reset all progress to the defaults in data.js? This changes the live site for everyone.")) return;
+    if (
+      !confirm(
+        localMode
+          ? "Reset all saved progress to the defaults in data.js?"
+          : "Reset all progress to the defaults in data.js? This changes the live site for everyone."
+      )
+    )
+      return;
     request("DELETE", "api/progress")
       .then(function (r) {
         if (r.status !== 200) throw r;
@@ -446,6 +491,7 @@
 
     $("owner").addEventListener("click", function () {
       if (editing) return lock();
+      if (localMode) return setEditing(true); // no login on your own machine
       msg.textContent = "";
       input.value = "";
       dlg.showModal();
@@ -497,28 +543,44 @@
     return n;
   }
 
-  // Walks one section of data.js. Any `{ ... }` object holding both a `t:` and an `s:` is a checklist
-  // entry, whatever other fields it has (id, desc, ...). Only its `s:` value is rewritten.
-  var NAME_OR_OBJECT = /name:\s*("(?:[^"\\]|\\.)*")|\{[^{}]*\}/g;
+  // Walks one section of data.js. An item is found by its quoted `id: "..."` (or, for an item with no id,
+  // its `name:`); any `{ ... }` object holding an `s:` is a checklist entry, found by its own `id:` (or, with
+  // no id, its `t:` text). Only the entry's `s:` value is rewritten, so comments and formatting stay put.
+  var ITEM_OR_OBJECT = /\bid:\s*("(?:[^"\\]|\\.)*")|\bname:\s*("(?:[^"\\]|\\.)*")|\{[^{}]*\}/g;
+  var ENTRY_ID = /\bid:\s*(?:("(?:[^"\\]|\\.)*")|(\d+))/;
   var T_FIELD = /\bt:\s*("(?:[^"\\]|\\.)*")/;
   var S_FIELD = /(\bs:\s*)"[^"]*"/;
 
   function patchRange(text, kind, placed) {
     var item = null;
-    return text.replace(NAME_OR_OBJECT, function (m, nameLit) {
-      if (nameLit) {
-        var nm = JSON.parse(nameLit);
+    return text.replace(ITEM_OR_OBJECT, function (m, idLit, nameLit) {
+      if (idLit) {
+        var iid = JSON.parse(idLit);
         item =
           D[kind].filter(function (x) {
-            return x.name === nm;
+            return itemId(x) === iid;
           })[0] || null;
         return m;
       }
-      var tm = T_FIELD.exec(m);
-      if (!item || !tm || !S_FIELD.test(m)) return m;
-      var t = JSON.parse(tm[1]);
+      if (nameLit) {
+        var nm = JSON.parse(nameLit);
+        var byName = D[kind].filter(function (x) {
+          return x.id == null && x.name === nm;
+        })[0];
+        if (byName) item = byName;
+        return m;
+      }
+      if (!item || !S_FIELD.test(m)) return m;
+      var part = null;
+      var im = ENTRY_ID.exec(m);
+      if (im) part = im[1] ? JSON.parse(im[1]) : im[2];
+      else {
+        var tm = T_FIELD.exec(m);
+        if (!tm) return m;
+        part = JSON.parse(tm[1]);
+      }
       var entry = itemsOf(item).filter(function (e) {
-        return e.t === t;
+        return topicId(e) === part;
       })[0];
       if (!entry) return m;
       placed[entryKey(kind, item, entry)] = true;
@@ -717,6 +779,7 @@
   }
 
   /* ---------- boot ---------- */
+  checkIds();
   renderStatic();
   window.addEventListener("hashchange", show);
   show();
@@ -729,8 +792,10 @@
   // Load the shared progress first so visitors never see stale defaults flash by.
   request("GET", "api/progress")
     .then(function (r) {
-      if (r.status === 200 && r.json) applyStates(r.json.states);
-      else serverUp = false;
+      if (r.status === 200 && r.json) {
+        localMode = r.json.local === true;
+        applyStates(r.json.states);
+      } else serverUp = false;
     })
     .catch(function () {
       serverUp = false; // e.g. opened from disk or hosted statically: fall back to data.js, read-only
@@ -738,8 +803,8 @@
     .then(function () {
       renderProgress();
       $("owner").hidden = !serverUp;
-      updateHint();
-      if (serverUp && token) {
+      setEditing(false); // sets the button label for this mode and the read-only hint
+      if (serverUp && !localMode && token) {
         // resume an owner session from earlier in this browser tab
         request("GET", "api/auth")
           .then(function (r) {
