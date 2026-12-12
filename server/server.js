@@ -1,15 +1,30 @@
 // Tiny dependency-free backend for the portfolio.
-//   - serves ./public as static files
-//   - GET    /api/progress   -> { states, updatedAt }          (public, read-only)
-//   - GET    /api/auth       -> 204 if the bearer token is valid (owner check)
-//   - PUT    /api/progress   -> body { key, state }            (owner only)
-//   - DELETE /api/progress   -> clears all saved progress      (owner only)
+//   - serves ../public as static files
+//   - GET    /api/progress   -> { states, updatedAt, local }   (public, read-only)
+//   - GET    /api/auth       -> 204 if editing is allowed
+//   - PUT    /api/progress   -> body { key, state }            (editing only)
+//   - DELETE /api/progress   -> clears all saved progress      (editing only)
+//
+// Two modes, chosen by whether ADMIN_TOKEN is set:
+//
+//   LOCAL mode (ADMIN_TOKEN not set; the default)
+//     For running on your own machine. No login: the "allow edit" button just works.
+//     It is only safe because the server
+//       - listens on 127.0.0.1 only, so nothing else on the network can reach it,
+//       - rejects requests whose Host or Origin isn't localhost, so a web page you
+//         happen to have open in another tab can't edit your progress, and
+//       - refuses to start if HOST is set to anything that isn't a loopback address.
+//
+//   TOKEN mode (ADMIN_TOKEN set)
+//     For a server reachable from the internet. Editing needs the token, sent as
+//     "Authorization: Bearer <token>". Serve it over HTTPS.
 //
 // Config (environment variables):
-//   ADMIN_TOKEN  secret that unlocks editing (required in production)
-//   PORT         default 3000
+//   ADMIN_TOKEN  turns on TOKEN mode; use a long random secret
+//   PORT         default 3002
+//   HOST         default 127.0.0.1 (local mode) or 0.0.0.0 (token mode)
 //   DATA_FILE    default <project>/data/progress.json (put this on a persistent disk)
-//   TRUST_PROXY  set to 1 when behind a reverse proxy, so X-Forwarded-For is used for rate limiting
+//   TRUST_PROXY  token mode only: set to 1 behind a reverse proxy, so X-Forwarded-For is used for rate limiting
 
 "use strict";
 
@@ -18,7 +33,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 
-const PORT = Number(process.env.PORT) || 3002;
+const PORT = Number(process.env.PORT) || 3003;
 const PUBLIC_DIR = path.resolve(__dirname, "..", "public");
 const DATA_FILE = path.resolve(
   process.env.DATA_FILE || path.join(__dirname, "..", "data", "progress.json")
@@ -29,16 +44,23 @@ const MAX_BODY = 10 * 1024;
 const MAX_KEYS = 500;
 const MAX_KEY_LEN = 200;
 
-let ADMIN_TOKEN = process.env.ADMIN_TOKEN;
-if (!ADMIN_TOKEN) {
-  ADMIN_TOKEN = crypto.randomBytes(18).toString("base64url");
-  console.warn(
-    "ADMIN_TOKEN is not set. Using a temporary one for this run only:\n  " +
-      ADMIN_TOKEN +
-      "\nSet ADMIN_TOKEN in the environment for a permanent secret."
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || "";
+const LOCAL_MODE = !ADMIN_TOKEN;
+const LOOPBACK = new Set(["127.0.0.1", "::1", "localhost"]);
+const HOST = process.env.HOST || (LOCAL_MODE ? "127.0.0.1" : "0.0.0.0");
+
+if (LOCAL_MODE && !LOOPBACK.has(HOST)) {
+  console.error(
+    "Refusing to start: ADMIN_TOKEN is not set (local mode has no login), " +
+      "but HOST=" + HOST + " would expose the editor to other machines.\n" +
+      "Either unset HOST, or set ADMIN_TOKEN to require a login."
   );
+  process.exit(1);
 }
-const TOKEN_HASH = crypto.createHash("sha256").update(ADMIN_TOKEN).digest();
+if (!LOCAL_MODE && ADMIN_TOKEN.length < 16) {
+  console.warn("ADMIN_TOKEN is short. Use at least 16 random characters.");
+}
+const TOKEN_HASH = LOCAL_MODE ? null : crypto.createHash("sha256").update(ADMIN_TOKEN).digest();
 
 /* ---------- storage: one small JSON file, written atomically ---------- */
 function loadData() {
@@ -93,6 +115,29 @@ function recordFailure(ip) {
   else f.count += 1;
 }
 
+/* ---------- local mode: only accept requests that really come from localhost ---------- */
+const LOCAL_NAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
+function hostnameOf(hostHeader) {
+  const h = String(hostHeader || "").toLowerCase();
+  if (h.startsWith("[")) {
+    const end = h.indexOf("]");
+    return end < 0 ? "" : h.slice(0, end + 1);
+  }
+  return h.split(":")[0];
+}
+// Host check stops DNS-rebinding (evil.com pointed at 127.0.0.1); Origin check stops
+// other websites from sending requests to this server from your browser.
+function localRequestOk(req) {
+  if (!LOCAL_NAMES.has(hostnameOf(req.headers.host))) return false;
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try {
+    return LOCAL_NAMES.has(hostnameOf(new URL(origin).host));
+  } catch {
+    return false; // includes the literal Origin "null"
+  }
+}
+
 /* ---------- helpers ---------- */
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
@@ -144,20 +189,22 @@ function readJson(req) {
 /* ---------- API ---------- */
 async function handleApi(req, res, pathname) {
   if (pathname === "/api/progress" && req.method === "GET") {
-    return send(res, 200, data);
+    return send(res, 200, { ...data, local: LOCAL_MODE });
   }
 
-  // Everything below is owner-only.
+  // Everything below needs editing rights.
   const writeRoute =
     (pathname === "/api/progress" && (req.method === "PUT" || req.method === "DELETE")) ||
     (pathname === "/api/auth" && req.method === "GET");
   if (!writeRoute) return send(res, 404, { error: "Not found" });
 
-  const ip = clientIp(req);
-  if (isLockedOut(ip)) return send(res, 429, { error: "Too many attempts. Try again in a minute." });
-  if (!tokenOk(req)) {
-    recordFailure(ip);
-    return send(res, 401, { error: "Unauthorized" });
+  if (!LOCAL_MODE) {
+    const ip = clientIp(req);
+    if (isLockedOut(ip)) return send(res, 429, { error: "Too many attempts. Try again in a minute." });
+    if (!tokenOk(req)) {
+      recordFailure(ip);
+      return send(res, 401, { error: "Unauthorized" });
+    }
   }
 
   if (pathname === "/api/auth") return send(res, 204, null);
@@ -165,7 +212,7 @@ async function handleApi(req, res, pathname) {
   if (req.method === "DELETE") {
     data.states = {};
     persist();
-    return send(res, 200, data);
+    return send(res, 200, { ...data, local: LOCAL_MODE });
   }
 
   // PUT: set a single key. Single-key updates mean two edits never overwrite each other.
@@ -182,7 +229,7 @@ async function handleApi(req, res, pathname) {
   }
   data.states[key] = state;
   persist();
-  return send(res, 200, data);
+  return send(res, 200, { ...data, local: LOCAL_MODE });
 }
 
 /* ---------- static files ---------- */
@@ -229,6 +276,9 @@ function serveStatic(req, res, pathname) {
 /* ---------- server ---------- */
 const server = http.createServer(async (req, res) => {
   try {
+    if (LOCAL_MODE && !localRequestOk(req)) {
+      return send(res, 403, { error: "Local mode only accepts requests from localhost." });
+    }
     const { pathname } = new URL(req.url, "http://localhost");
     if (pathname.startsWith("/api/")) return await handleApi(req, res, pathname);
     return serveStatic(req, res, pathname);
@@ -242,7 +292,21 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => {
-  console.log("Portfolio running at http://localhost:" + PORT);
+server.on("error", (e) => {
+  if (e.code === "EADDRINUSE") {
+    console.error("Port " + PORT + " is already in use. Stop the other process or run with PORT=<another port>.");
+  } else {
+    console.error(e);
+  }
+  process.exit(1);
+});
+
+server.listen(PORT, HOST, () => {
+  if (LOCAL_MODE) {
+    console.log("Portfolio (local edit mode, no login) at http://localhost:" + PORT);
+    console.log("Only reachable from this machine. Set ADMIN_TOKEN to run in token mode instead.");
+  } else {
+    console.log("Portfolio (token mode) listening on " + HOST + ":" + PORT + ". Editing needs ADMIN_TOKEN; use HTTPS.");
+  }
   console.log("Progress file: " + DATA_FILE);
 });
