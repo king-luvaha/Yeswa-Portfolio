@@ -30,27 +30,29 @@ window.PORTFOLIO = {
     },
     {
       title: "Studying Java",
+
       text: "Working through collections and generics.",
     },
   ],
 
   projects: [
     {
-      name: "Project One",
-      status: "Beta",
+      name: "Module 1: System Information",
+      status: "Building",
       kind: "live",
       featured: true,
-      pitch: "A one-line pitch: what it does, who it’s for, and why it exists.",
+      pitch: "A modular Bash script that queries and formats core host diagnostics—including OS distribution, kernel version, hostname, and system uptime—for quick terminal audits.",
       updated: "updated this week",
-      tags: ["TypeScript", "React", "PostgreSQL"],
+      tags: ["Bash", "Vim", "Linux"],
       milestones: [
-        { t: "Spec and design", s: "done" },
-        { t: "Data model", s: "done" },
-        { t: "API endpoints", s: "done" },
-        { t: "Core UI", s: "done" },
-        { t: "Auth flow", s: "doing" },
-        { t: "Beta testing", s: "" },
-        { t: "Public launch", s: "" },
+        { t: "Operating System Information", s: "" },
+        { t: "Kernel Information", s: "" },
+        { t: "Hostname", s: "" },
+        { t: "Current User", s: "" },
+        { t: "System Uptime", s: "" },
+        { t: "Memory Information", s: "" },
+        { t: "CPU Information", s: "" },
+        { t: "Disk Information", s: "" },
       ],
     },
     {
