@@ -21,7 +21,7 @@
 //
 // Config (environment variables):
 //   ADMIN_TOKEN  turns on TOKEN mode; use a long random secret
-//   PORT         default 3002
+//   PORT         default 3003
 //   HOST         default 127.0.0.1 (local mode) or 0.0.0.0 (token mode)
 //   DATA_FILE    default <project>/data/progress.json (put this on a persistent disk)
 //   TRUST_PROXY  token mode only: set to 1 behind a reverse proxy, so X-Forwarded-For is used for rate limiting
