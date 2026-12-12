@@ -744,39 +744,39 @@
   }
 
   /* ---------- draggable letters in the name ---------- */
-  function initDraggableName() {
-    var h = $("name");
-    var txt = h.textContent;
-    h.setAttribute("aria-label", txt);
-    h.textContent = "";
-    txt.split("").forEach(function (ch) {
-      var s = el("span", "l", ch === " " ? "\u00a0" : ch);
-      s.setAttribute("aria-hidden", "true");
-      var x = 0, y = 0, sx, sy, ox, oy, on = false;
-      h.appendChild(s);
-      s.addEventListener("pointerdown", function (e) {
-        on = true;
-        sx = e.clientX;
-        sy = e.clientY;
-        ox = x;
-        oy = y;
-        s.classList.add("drag");
-        s.setPointerCapture(e.pointerId);
-      });
-      s.addEventListener("pointermove", function (e) {
-        if (!on) return;
-        x = ox + e.clientX - sx;
-        y = oy + e.clientY - sy;
-        s.style.transform = "translate(" + x + "px," + y + "px)";
-      });
-      function end() {
-        on = false;
-        s.classList.remove("drag");
-      }
-      s.addEventListener("pointerup", end);
-      s.addEventListener("pointercancel", end);
-    });
-  }
+  // function initDraggableName() {
+  //   var h = $("name");
+  //   var txt = h.textContent;
+  //   h.setAttribute("aria-label", txt);
+  //   h.textContent = "";
+  //   txt.split("").forEach(function (ch) {
+  //     var s = el("span", "l", ch === " " ? "\u00a0" : ch);
+  //     s.setAttribute("aria-hidden", "true");
+  //     var x = 0, y = 0, sx, sy, ox, oy, on = false;
+  //     h.appendChild(s);
+  //     s.addEventListener("pointerdown", function (e) {
+  //       on = true;
+  //       sx = e.clientX;
+  //       sy = e.clientY;
+  //       ox = x;
+  //       oy = y;
+  //       s.classList.add("drag");
+  //       s.setPointerCapture(e.pointerId);
+  //     });
+  //     s.addEventListener("pointermove", function (e) {
+  //       if (!on) return;
+  //       x = ox + e.clientX - sx;
+  //       y = oy + e.clientY - sy;
+  //       s.style.transform = "translate(" + x + "px," + y + "px)";
+  //     });
+  //     function end() {
+  //       on = false;
+  //       s.classList.remove("drag");
+  //     }
+  //     s.addEventListener("pointerup", end);
+  //     s.addEventListener("pointercancel", end);
+  //   });
+  // }
 
   /* ---------- boot ---------- */
   checkIds();
@@ -785,7 +785,7 @@
   show();
   initTheme();
   initCopy();
-  initDraggableName();
+  //initDraggableName();
   initOwner();
   initExport();
 

@@ -15,13 +15,13 @@
 //     one. A new topic gets a new number, even if you place it in the middle of the list.
 window.PORTFOLIO = {
   profile: {
-    name: "Your Name",
+    name: "Ezra Yeswa",
     handle: "yourname",
     status: "open to work",
     tagline:
       "Software developer building fast, quiet, well-made tools. Currently shipping side projects and learning in public.",
-    email: "hello@yourname.dev",
-    yearsBuilding: "6+",
+    email: "ezrayeswa@gmail.com",
+    yearsBuilding: "2+",
     links: [
       { label: "GitHub", url: "#", side: true },
       { label: "LinkedIn", url: "#", side: true },
@@ -180,7 +180,7 @@ window.PORTFOLIO = {
       "Based in Nairobi, working with teams anywhere. I like learning in public and shipping small things often.",
       "Outside of work I tinker with side projects and write about what I learn.",
     ],
-    stack: ["Bash", "Vim", "Java", "Python", "PostgreSQL", "Linux", "Postman", "Git"],
+    stack: ["Bash", "Vim", "Linux", "Python", "Java", "PostgreSQL", "Postman", "Git"],
     experience: [
       {
         role: "Senior Developer, Company A",
